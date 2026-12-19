@@ -35,6 +35,7 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString());
         builder.UseSetting("Jwt:Key", "integration-tests-only-key-0123456789");
+        builder.UseSetting("App:RequestsPerMinute", "10000");
         builder.UseSetting("App:AuthRequestsPerMinute", "10000");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
     }

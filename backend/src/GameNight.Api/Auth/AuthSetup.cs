@@ -62,17 +62,21 @@ public static class AuthSetup
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-        // Slows down password guessing. The limit is per client address.
         services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            // A generous limit on everything, so one account cannot fill the database with a script. Counted
+            // per user when logged in, since a group of friends on the same Wi-Fi shares one address.
+            limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.FindFirst("sub")?.Value ?? ClientAddress(context),
+                    _ => PerMinute(configuration.GetValue("App:RequestsPerMinute", 300))));
+
+            // A strict limit on login, registration and invite codes, which slows down guessing.
             limiter.AddPolicy(AuthRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = configuration.GetValue("App:AuthRequestsPerMinute", 20),
-                    Window = TimeSpan.FromMinutes(1),
-                }));
+                ClientAddress(context),
+                _ => PerMinute(configuration.GetValue("App:AuthRequestsPerMinute", 20))));
         });
 
         // Behind nginx every request seems to come from the proxy, which would make the rate limit shared
@@ -87,4 +91,10 @@ public static class AuthSetup
 
         return services;
     }
+
+    private static string ClientAddress(HttpContext context) =>
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    private static FixedWindowRateLimiterOptions PerMinute(int permits) =>
+        new() { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) };
 }

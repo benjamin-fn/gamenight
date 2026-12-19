@@ -1,4 +1,5 @@
 using GameNight.Api.Domain;
+using GameNight.Api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,7 +53,7 @@ public class DemoSeeder(GameNightDbContext db, IPasswordHasher<User> hasher, ILo
         var group = new Group
         {
             Name = "Friday crew",
-            InviteCode = "DEMOCREW",
+            InviteCode = GroupService.CreateInviteCode(),
             CreatedById = users[0].Id,
             CreatedAt = start,
             Members = users.Select(u => new GroupMember { UserId = u.Id, User = u, JoinedAt = start }).ToList(),

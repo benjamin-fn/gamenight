@@ -83,5 +83,5 @@ public class GroupService(GameNightDbContext db, GroupAccess access, GroupNotifi
     }
 
     /// <summary>The code is the only thing that protects a group, so it must not be guessable.</summary>
-    private static string CreateInviteCode() => RandomNumberGenerator.GetString(CodeAlphabet, 8);
+    public static string CreateInviteCode() => RandomNumberGenerator.GetString(CodeAlphabet, 8);
 }
