@@ -1,0 +1,11 @@
+# Everything here is kept out of the API build context: secrets must never end up in an image layer, and
+# local build output would overwrite or slow down the build in the container.
+.git
+.env
+.env.*
+**/bin
+**/obj
+**/TestResults
+frontend
+docs
+backend/tests
