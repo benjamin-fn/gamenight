@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 using GameNight.Api.Auth;
 using GameNight.Api.Data;
+using GameNight.Api.Data.Seed;
+using GameNight.Api.Hubs;
 using GameNight.Api.Infrastructure;
 using GameNight.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +31,13 @@ builder.Services.AddGameNightSwagger();
 builder.Services.AddScoped<GroupAccess>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<GroupService>();
+builder.Services.AddScoped<MatchService>();
+builder.Services.AddScoped<StatsService>();
+builder.Services.AddScoped<TournamentService>();
+builder.Services.AddScoped<DemoSeeder>();
+
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<GroupNotifier>();
 
 var app = builder.Build();
 
@@ -50,6 +59,9 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+// Without CloseOnAuthenticationExpiration, a WebSocket opened with a valid token would keep receiving
+// updates after the token has expired, for as long as the tab stays open.
+app.MapHub<GroupHub>("/hubs/group", options => options.CloseOnAuthenticationExpiration = true);
 app.MapHealthChecks("/health").AllowAnonymous();
 
 await app.MigrateDatabaseAsync();

@@ -78,6 +78,16 @@ public record TestUser(Guid Id, string Name, string Token, HttpClient Client)
 public record TestGroup(Guid Id, Guid GameId, List<TestUser> Users)
 {
     public TestUser Owner => Users[0];
+
+    /// <summary>Logs a match where each number is the placement of the user at the same position.</summary>
+    public Task<MatchResponse> PlayAsync(params int[] placements) =>
+        Owner.PostAsync<MatchResponse>($"/api/groups/{Id}/matches", Request(placements));
+
+    public LogMatchRequest Request(params int[] placements) =>
+        new(GameId, placements.Select((place, i) => new ParticipantRequest(Users[i].Id, place, null)).ToList());
+
+    public Task<List<LeaderboardRow>> LeaderboardAsync(Guid? gameId) =>
+        Owner.GetAsync<List<LeaderboardRow>>($"/api/groups/{Id}/stats/leaderboard?gameId={gameId}");
 }
 
 public static class HttpExtensions

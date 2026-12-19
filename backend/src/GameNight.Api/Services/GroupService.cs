@@ -2,12 +2,13 @@ using System.Security.Cryptography;
 using GameNight.Api.Contracts;
 using GameNight.Api.Data;
 using GameNight.Api.Domain;
+using GameNight.Api.Hubs;
 using GameNight.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameNight.Api.Services;
 
-public class GroupService(GameNightDbContext db, GroupAccess access, ILogger<GroupService> logger)
+public class GroupService(GameNightDbContext db, GroupAccess access, GroupNotifier notifier, ILogger<GroupService> logger)
 {
     // No 0/O or 1/I/L: the codes are read aloud and typed on phones.
     private const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -58,6 +59,7 @@ public class GroupService(GameNightDbContext db, GroupAccess access, ILogger<Gro
         await db.SaveOrConflictAsync("You are already a member of this group.", ct);
 
         logger.LogInformation("User {UserId} joined group {GroupId}", userId, group.Id);
+        await notifier.GroupChangedAsync(group.Id);
         return await GetAsync(group.Id, userId, ct);
     }
 
@@ -76,6 +78,7 @@ public class GroupService(GameNightDbContext db, GroupAccess access, ILogger<Gro
         await db.SaveOrConflictAsync("The group already has a game with that name.", ct);
 
         logger.LogInformation("Game {GameId} ({GameName}) added to group {GroupId}", game.Id, game.Name, groupId);
+        await notifier.GroupChangedAsync(groupId);
         return new GameResponse(game.Id, game.Name, game.Type);
     }
 
