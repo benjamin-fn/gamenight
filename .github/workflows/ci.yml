@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The three jobs do not depend on each other, so they run in parallel.
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build -c Release
+      # The integration tests start PostgreSQL in a container. The runner already has Docker.
+      - run: dotnet test -c Release --no-build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      # Throwaway values that only exist while this job runs.
+      POSTGRES_PASSWORD: ci-only-password
+      JWT_KEY: ci-only-key-that-is-at-least-32-characters
+      DEMO_SEED: "true"
+      DEMO_PASSWORD: ci-only-demo-password
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build all images
+        run: docker compose build
+      # Images that build can still fail to start, so run the whole stack and log in through nginx.
+      - name: Start everything
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Log in through the reverse proxy
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8088/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8088/api/auth/login \
+            --json "{\"email\":\"alex@example.com\",\"password\":\"$DEMO_PASSWORD\"}"
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
